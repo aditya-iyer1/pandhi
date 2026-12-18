@@ -190,7 +190,7 @@
         <div class="forest-lobby" id="forest-lobby">
           <div class="forest-emblem" aria-hidden="true"><span class="forest-flame"></span><span class="forest-drop"></span></div>
           <h3>The Forest Temple</h3>
-          <p id="forest-intro">Play the 32 original levels together from two browsers.</p>
+          <p>Choose different characters and hold Ready at the same time.</p>
           <form id="forest-auth" hidden>
             <label for="forest-password">Forest Temple password</label>
             <div class="forest-form-row">
@@ -198,24 +198,29 @@
               <button class="btn-primary" type="submit">Unlock</button>
             </div>
           </form>
-          <div class="forest-room-actions" id="forest-room-actions" hidden>
-            <button class="btn-primary" id="forest-create" type="button">Create room</button>
-            <form id="forest-join">
-              <label for="forest-code">Room code</label>
-              <div class="forest-form-row">
-                <input id="forest-code" type="text" autocomplete="off" autocapitalize="characters" maxlength="8" pattern="[A-Fa-f0-9]{8}" required />
-                <button class="btn-secondary" type="submit">Join</button>
+          <div class="forest-ready-lobby" id="forest-ready-lobby" hidden>
+            <p id="forest-presence" role="status">Connecting…</p>
+            <div class="forest-character-options" aria-label="Choose your character">
+              <div class="forest-character forest-character-fire">
+                <span class="forest-flame" aria-hidden="true"></span>
+                <h4>Fireboy</h4>
+                <p>← / → to move, ↑ to jump</p>
+                <button type="button" class="btn-secondary" data-forest-ready="fireboy" aria-label="Hold Ready as Fireboy" aria-pressed="false" disabled>Hold Ready</button>
               </div>
-            </form>
+              <div class="forest-character forest-character-water">
+                <span class="forest-drop" aria-hidden="true"></span>
+                <h4>Watergirl</h4>
+                <p>A / D to move, W to jump</p>
+                <button type="button" class="btn-secondary" data-forest-ready="watergirl" aria-label="Hold Ready as Watergirl" aria-pressed="false" disabled>Hold Ready</button>
+              </div>
+            </div>
+            <p id="forest-ready-status" role="status"></p>
           </div>
         </div>
         <div id="forest-room" hidden>
           <div class="forest-room-bar">
             <p id="forest-role"></p>
-            <div class="forest-room-buttons">
-              <button class="btn-secondary" id="forest-copy" type="button">Copy invite</button>
-              <button class="btn-secondary" id="forest-leave" type="button">Leave room</button>
-            </div>
+            <button class="btn-secondary" id="forest-leave" type="button">Leave game</button>
           </div>
           <div class="forest-stage" id="forest-stage">
             <div id="forest-host"></div>

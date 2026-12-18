@@ -29,6 +29,7 @@ const App = {
     loginStore.removeItem(STORAGE_KEY);
     loginStore.removeItem('puffage_forest_session');
     this.username = null;
+    if (typeof Forest !== 'undefined') Forest.signOut();
   },
 
   async api(path, options = {}) {
@@ -81,7 +82,7 @@ const App = {
     }, delayMs);
   },
 
-  PANELS: ['timeline', 'journey', 'story', 'messages', 'games'],
+  PANELS: ['timeline', 'journey', 'story', 'messages', 'games', 'forest-temple'],
 
   showPanel(name) {
     if (name !== 'forest-temple' && typeof Forest !== 'undefined') Forest.close();
@@ -95,14 +96,14 @@ const App = {
     if (panel) panel.classList.add('active');
   },
 
-  renderPanel(name, detail) {
+  renderPanel(name) {
     this.showPanel(name);
     if (name === 'timeline' && typeof Timeline !== 'undefined') Timeline.load();
     if (name === 'journey' && typeof Journey !== 'undefined') Journey.load();
     if (name === 'story' && typeof Story !== 'undefined') Story.load();
     if (name === 'messages' && typeof Messages !== 'undefined') Messages.load();
     if (name === 'games' && typeof Games !== 'undefined') Games.load();
-    if (name === 'forest-temple' && typeof Forest !== 'undefined') Forest.open(detail);
+    if (name === 'forest-temple' && typeof Forest !== 'undefined') Forest.open();
   },
 
   openPanel(name) {
@@ -134,16 +135,19 @@ const App = {
   },
 
   handleHash() {
-    const route = location.hash.slice(1);
-    const forest = /^forest-temple(?:\/([A-Fa-f0-9]{8}))?$/.exec(route);
-    const name = forest ? 'forest-temple' : route;
+    let name = location.hash.slice(1);
     if (!this.getUsername()) return;
     this.username = this.getUsername();
-    if (forest || this.PANELS.includes(name)) {
-      this.renderPanel(name, forest?.[1]);
+    if (name.startsWith('forest-temple/')) {
+      name = 'forest-temple';
+      history.replaceState(null, '', '#forest-temple');
+    }
+    if (this.PANELS.includes(name)) {
+      this.renderPanel(name);
     } else {
       this.showHub();
     }
+    if (typeof Forest !== 'undefined') Forest.watch();
   },
 
   requireAuth() {

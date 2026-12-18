@@ -109,6 +109,7 @@ const Login = {
         }
         const okOffline = this.validateOffline(username, password);
         if (okOffline) {
+          loginStore.removeItem('puffage_forest_session');
           App.setUsername(username);
           this.enterSite();
         } else {

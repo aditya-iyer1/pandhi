@@ -3,16 +3,16 @@ const { getClient } = require('../db');
 async function readProgress() {
   const result = await getClient().execute(
     `WITH play AS (
-       SELECT level, SUM(elapsed_ms) AS elapsedMs, SUM(fireboy_deaths) AS fireboyDeaths,
-              SUM(watergirl_deaths) AS watergirlDeaths
+       SELECT level, SUM(elapsed_ms) AS elapsedMs, SUM(fireboy_deaths) AS kothiDeaths,
+              SUM(watergirl_deaths) AS pandhiDeaths
        FROM forest_play_stats GROUP BY level
      ), levels AS (
        SELECT level FROM forest_progress UNION SELECT level FROM play
      )
      SELECT level, best.stars, best.seconds, best.diamonds, best.silver_diamond AS silverDiamond,
             COALESCE(play.elapsedMs, 0) AS elapsedMs,
-            COALESCE(play.fireboyDeaths, 0) AS fireboyDeaths,
-            COALESCE(play.watergirlDeaths, 0) AS watergirlDeaths
+            COALESCE(play.kothiDeaths, 0) AS kothiDeaths,
+            COALESCE(play.pandhiDeaths, 0) AS pandhiDeaths
      FROM levels
      LEFT JOIN forest_progress AS best USING (level)
      LEFT JOIN play USING (level)
@@ -35,7 +35,7 @@ async function saveResult(result) {
   return readProgress();
 }
 
-async function savePlayStats(roomTicket, snapshot) {
+async function savePlayStats(roomTicket, snapshot, fireboyIsKothi) {
   const runId = `${roomTicket}/${snapshot.run}`;
   await getClient().batch(snapshot.levels.map((row) => ({
     sql: `INSERT INTO forest_play_stats (run_id, level, elapsed_ms, fireboy_deaths, watergirl_deaths)
@@ -44,7 +44,10 @@ async function savePlayStats(roomTicket, snapshot) {
             elapsed_ms = MAX(forest_play_stats.elapsed_ms, excluded.elapsed_ms),
             fireboy_deaths = MAX(forest_play_stats.fireboy_deaths, excluded.fireboy_deaths),
             watergirl_deaths = MAX(forest_play_stats.watergirl_deaths, excluded.watergirl_deaths)`,
-    args: [runId, row.level, row.elapsedMs, row.fireboyDeaths, row.watergirlDeaths],
+    // Older games always put Kothi in the fireboy column and Pandhi in the watergirl column.
+    args: [runId, row.level, row.elapsedMs,
+      fireboyIsKothi ? row.fireboyDeaths : row.watergirlDeaths,
+      fireboyIsKothi ? row.watergirlDeaths : row.fireboyDeaths],
   })), 'write');
   return readProgress();
 }

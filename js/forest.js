@@ -1,7 +1,6 @@
 const Forest = (() => {
   const TOKEN = 'puffage_forest_session';
   const API_ORIGIN = new URL(API_BASE_URL).origin;
-  const GAME_HASH = '#forest-temple';
   const characters = {
     fireboy: { name: 'Fireboy', keys: { ArrowLeft: 1, ArrowRight: 2, ArrowUp: 4 }, controls: '← / → to move, ↑ to jump' },
     watergirl: { name: 'Watergirl', keys: { KeyA: 1, KeyD: 2, KeyW: 4 }, controls: 'A / D to move, W to jump' },
@@ -9,7 +8,11 @@ const Forest = (() => {
   const ui = {};
   const held = new Map();
   let active = false;
-  let invite = '';
+  let lobby;
+  let readyHold;
+  let readyPulse;
+  let readyButtons;
+  let watchedToken;
   let room;
   let socket;
   let frame;
@@ -51,17 +54,58 @@ const Forest = (() => {
     return loginStore.getItem(TOKEN);
   }
 
-  function roomHash(code = '') {
-    history.replaceState(null, '', code ? `${GAME_HASH}/${code}` : GAME_HASH);
+  function refreshLobby() {
+    const unlocked = Boolean(token());
+    ui.auth.hidden = unlocked;
+    ui.readyLobby.hidden = !unlocked;
+    const partner = lobby?.players.find((player) => player.username !== App.username);
+    const name = App.username === 'kothi123' ? 'Pandhi' : 'Kothi';
+    ui.toggle.dataset.partnerOnline = Boolean(partner?.online);
+    ui.toggle.title = `Fireboy & Watergirl${partner?.online ? ` · ${name} is online` : ''}`;
+    if (!unlocked) return;
+
+    ui.presence.textContent = !connected ? 'Connecting…'
+      : !partner?.online ? `${name} is offline.`
+      : partner.inLobby ? `${name} is here.` : `${name} is online elsewhere on Puffage.`;
+    const partnerChoice = partner?.ready && characters[partner.character]?.name;
+    if (lobby?.starting) {
+      ui.readyStatus.textContent = 'Starting the game…';
+    } else if (lobby?.inGame && !room) {
+      ui.readyStatus.textContent = 'A game is already open in another tab.';
+    } else if (readyHold && partnerChoice && partner.character === readyHold.character) {
+      ui.readyStatus.textContent = 'You chose the same character. Release and choose the other one.';
+    } else if (partnerChoice) {
+      ui.readyStatus.textContent = `${name} is holding Ready as ${partnerChoice}.`;
+    } else if (readyHold) {
+      ui.readyStatus.textContent = `Keep holding until ${name} is ready.`;
+    } else {
+      ui.readyStatus.textContent = '';
+    }
+    for (const button of readyButtons) {
+      const held = readyHold?.button === button;
+      button.disabled = !connected || (!lobby?.canReady && !held);
+      button.setAttribute('aria-pressed', held);
+      button.textContent = held ? 'Holding…' : 'Hold Ready';
+    }
   }
 
-  function refreshLobby() {
-    ui.auth.hidden = Boolean(token());
-    ui.roomActions.hidden = !token();
-    ui.code.value = invite;
-    ui.intro.textContent = invite
-      ? 'You’ve been invited to a private Forest Temple room.'
-      : 'Play the 32 original levels together from two browsers.';
+  function releaseReady() {
+    if (!readyHold) return;
+    readyHold = null;
+    clearInterval(readyPulse);
+    send({ type: 'ready', held: false });
+    refreshLobby();
+  }
+
+  function holdReady(button) {
+    if (!active || !connected || room || !lobby?.canReady || readyHold) return;
+    const character = button.dataset.forestReady;
+    readyHold = { button, character };
+    status();
+    const pulse = () => send({ type: 'ready', held: true, character });
+    pulse();
+    readyPulse = setInterval(pulse, 400);
+    refreshLobby();
   }
 
   function playTime(milliseconds) {
@@ -83,7 +127,7 @@ const Forest = (() => {
       title.textContent = row.level;
       item.append(title);
       const best = row.stars > 0 ? `${row.stars}/3 stars · ${row.seconds.toFixed(1)}s · ${row.diamonds} diamonds` : '—';
-      for (const value of [playTime(row.elapsedMs), row.fireboyDeaths, row.watergirlDeaths, best]) {
+      for (const value of [playTime(row.elapsedMs), row.kothiDeaths, row.pandhiDeaths, best]) {
         const cell = document.createElement('td');
         cell.textContent = value;
         item.append(cell);
@@ -103,7 +147,7 @@ const Forest = (() => {
     const playing = room && rows.find((row) => row.level === currentLevel);
     ui.levelStats.hidden = !playing;
     if (playing) {
-      ui.levelStats.textContent = `Level ${playing.level} · ${playTime(playing.elapsedMs)} total · Deaths: Kothi ${playing.fireboyDeaths}, Pandhi ${playing.watergirlDeaths}`;
+      ui.levelStats.textContent = `Level ${playing.level} · ${playTime(playing.elapsedMs)} total · Deaths: Kothi ${playing.kothiDeaths}, Pandhi ${playing.pandhiDeaths}`;
     }
   }
 
@@ -213,11 +257,11 @@ const Forest = (() => {
   function drawFrame(bytes) {
     if (!room || room.role !== 1 || receivingFrame || !ui.video.hidden) return;
     receivingFrame = true;
-    const streamRoom = room.code;
+    const streamGame = room.id;
     const url = URL.createObjectURL(new Blob([bytes], { type: 'image/jpeg' }));
     const image = new Image();
     image.onload = () => {
-      if (room?.code !== streamRoom || !ui.video.hidden) return;
+      if (room?.id !== streamGame || !ui.video.hidden) return;
       if (ui.stream.width !== image.width || ui.stream.height !== image.height) {
         ui.stream.width = image.width;
         ui.stream.height = image.height;
@@ -242,7 +286,7 @@ const Forest = (() => {
     if (!peerPresent) {
       const partner = room.character === 'fireboy' ? 'watergirl' : 'fireboy';
       stage = `Waiting for ${characters[partner].name}`;
-      message = room.role === 0 ? 'Send your partner the invite link or room code.' : 'The game resumes when the host returns.';
+      message = 'The game resumes when your partner returns.';
     } else if (room.role === 0 && !runtimeReady) {
       stage = 'Loading the Forest Temple…';
     } else if (room.role === 1 && ui.video.hidden && ui.stream.hidden) {
@@ -257,15 +301,16 @@ const Forest = (() => {
     clearTimeout(connectTimeout);
     retries = 0;
     connected = true;
+    releaseReady();
+    if (room && room.id !== message.id) clearRoom();
     room = message;
-    invite = room.code;
-    roomHash(room.code);
     progressRead += 1;
     renderProgress(message.progress);
     ui.lobby.hidden = true;
     ui.room.hidden = false;
+    ui.leave.disabled = false;
     const character = characters[room.character];
-    ui.role.textContent = `${character.name} · Room ${room.code}`;
+    ui.role.textContent = `You’re playing ${character.name}`;
     ui.keyboard.textContent = `${character.controls}. ${room.role === 0 ? 'Choose levels on the map.' : 'Your partner chooses levels.'}`;
     if (room.role === 0 && !frame) {
       runtimeReady = false;
@@ -276,7 +321,7 @@ const Forest = (() => {
       frame.src = `${API_ORIGIN}${message.runtime}#parent=${encodeURIComponent(location.origin)}`;
       ui.host.replaceChildren(frame);
       bootTimeout = setTimeout(() => {
-        if (!runtimeReady && room?.role === 0) status('The game took too long to start. Reopen the room to retry.');
+        if (!runtimeReady && room?.role === 0) status('The game took too long to start. Leave the game and hold Ready to try again.');
       }, 30_000);
     }
     setStageStatus();
@@ -300,7 +345,6 @@ const Forest = (() => {
     generation = null;
     room = null;
     runtimeReady = false;
-    connected = false;
     peerPresent = false;
     ui.stream.hidden = true;
     ui.room.hidden = true;
@@ -312,15 +356,31 @@ const Forest = (() => {
     clearTimeout(connectTimeout);
     const current = socket;
     socket = null;
+    connected = false;
+    lobby = null;
     if (current && current.readyState < WebSocket.CLOSING) current.close();
   }
 
   function handleMessage(message) {
     switch (message.type) {
-      case 'welcome':
-        showRoom(message);
+      case 'lobby':
+        clearTimeout(connectTimeout);
+        retries = 0;
+        connected = true;
+        lobby = message;
+        if (room && !message.inGame) clearRoom();
+        if (readyHold && !message.canReady && !message.starting) releaseReady();
+        refreshLobby();
+        break;
+      case 'game':
+        if (active) showRoom(message);
+        break;
+      case 'game-ended':
+        clearRoom();
+        status(message.reason);
         break;
       case 'presence': {
+        if (!room) break;
         const wasPresent = peerPresent;
         peerPresent = Boolean(message.connected[1 - room.role]);
         const changed = generation !== message.generation;
@@ -337,61 +397,56 @@ const Forest = (() => {
       }
       case 'keys': post('guest-keys', { mask: message.mask }); break;
       case 'signal': receiveSignal(message.signal); break;
-      case 'progress': renderProgress(message.progress, message.activeLevel); break;
+      case 'progress': if (active) renderProgress(message.progress, message.activeLevel); break;
       case 'error':
-        status(message.error);
-        if (room && !message.code) break;
+        if (active) status(message.error);
         if (message.code === 'auth') {
           loginStore.removeItem(TOKEN);
+          closeSocket();
+          clearRoom();
           ui.progress.hidden = true;
-        } else if (message.code === 'missing' && room) {
-          invite = '';
-          roomHash();
+          refreshLobby();
         }
-        closeSocket();
-        clearRoom();
-        refreshLobby();
         break;
     }
   }
 
-  function connect(command) {
+  function watch() {
+    const session = token();
+    if (socket && watchedToken === session) return;
     closeSocket();
+    watchedToken = session;
+    if (!session || !App.username) return;
     const endpoint = new URL('/forest/socket', API_BASE_URL);
     endpoint.protocol = endpoint.protocol === 'https:' ? 'wss:' : 'ws:';
     const current = new WebSocket(endpoint);
     current.binaryType = 'arraybuffer';
     socket = current;
-    status(room ? 'Reconnecting…' : 'Connecting to the room…');
+    refreshLobby();
     connectTimeout = setTimeout(() => current.close(), 75_000);
     current.addEventListener('open', () => {
-      if (current !== socket) return;
-      send({ ...command, token: token() });
+      if (current === socket) send({ type: 'watch', token: session, inLobby: active });
     });
     current.addEventListener('message', (event) => {
-      if (current !== socket || !active) return;
-      if (typeof event.data === 'string') handleMessage(JSON.parse(event.data));
-      else drawFrame(event.data);
-    });
-    current.addEventListener('close', (event) => {
       if (current !== socket) return;
-      clearTimeout(connectTimeout);
-      socket = null;
-      connected = false;
+      if (typeof event.data === 'string') handleMessage(JSON.parse(event.data));
+      else if (active) drawFrame(event.data);
+    });
+    current.addEventListener('close', () => {
+      if (current !== socket) return;
+      closeSocket();
       peerPresent = false;
       clearKeys();
+      releaseReady();
       post('presence', { paired: false });
       closePeer();
       ui.stream.hidden = true;
-      if (!active) return;
-      if (room && ![4000, 4001].includes(event.code) && retries < 6) {
+      if (room) {
         ui.stage.dataset.wait = 'Connection lost. Reconnecting…';
-        retry = setTimeout(() => connect({ type: 'join', code: room.code }), Math.min(8000, 500 * 2 ** retries++));
-      } else {
-        clearRoom();
-        refreshLobby();
-        status(event.reason || 'The room connection closed. Try joining again.');
+        ui.leave.disabled = true;
       }
+      refreshLobby();
+      retry = setTimeout(watch, Math.min(30_000, 500 * 2 ** Math.min(retries++, 6)));
     });
   }
 
@@ -455,10 +510,35 @@ const Forest = (() => {
   }
 
   function init() {
-    for (const id of ['lobby', 'intro', 'auth', 'password', 'room-actions', 'create', 'join', 'code', 'room',
-      'role', 'copy', 'leave', 'stage', 'host', 'video', 'stream', 'audio', 'keyboard', 'status', 'progress',
+    for (const id of ['toggle', 'lobby', 'auth', 'password', 'ready-lobby', 'presence', 'ready-status', 'room',
+      'role', 'leave', 'stage', 'host', 'video', 'stream', 'audio', 'keyboard', 'status', 'progress',
       'progress-label', 'results', 'level-stats']) {
       ui[id.replace(/-([a-z])/g, (_dash, char) => char.toUpperCase())] = document.getElementById(`forest-${id}`);
+    }
+
+    readyButtons = document.querySelectorAll('[data-forest-ready]');
+    for (const button of readyButtons) {
+      button.addEventListener('pointerdown', (event) => {
+        if (event.button !== 0 || !event.isPrimary) return;
+        event.preventDefault();
+        if (readyHold) return;
+        button.focus();
+        button.setPointerCapture(event.pointerId);
+        holdReady(button);
+      });
+      for (const event of ['pointerup', 'pointercancel', 'lostpointercapture', 'blur']) {
+        button.addEventListener(event, () => {
+          if (readyHold?.button === button) releaseReady();
+        });
+      }
+      button.addEventListener('keydown', (event) => {
+        if (!['Space', 'Enter'].includes(event.code)) return;
+        event.preventDefault();
+        if (!event.repeat) holdReady(button);
+      });
+      button.addEventListener('keyup', (event) => {
+        if (['Space', 'Enter'].includes(event.code) && readyHold?.button === button) releaseReady();
+      });
     }
 
     ui.auth.addEventListener('submit', async (event) => {
@@ -476,7 +556,7 @@ const Forest = (() => {
         if (!active) return;
         refreshLobby();
         status();
-        if (invite) connect({ type: 'join', code: invite });
+        watch();
         loadProgress();
       } catch (err) {
         if (active) status(err.message);
@@ -485,31 +565,7 @@ const Forest = (() => {
       }
     });
 
-    ui.create.addEventListener('click', () => connect({ type: 'create' }));
-    ui.join.addEventListener('submit', (event) => {
-      event.preventDefault();
-      invite = ui.code.value.toUpperCase().trim();
-      connect({ type: 'join', code: invite });
-    });
-    ui.copy.addEventListener('click', async () => {
-      const url = new URL(location.href);
-      url.hash = `forest-temple/${room.code}`;
-      try {
-        await navigator.clipboard.writeText(url.href);
-        status('Invite link copied.');
-      } catch {
-        status(`Share room code ${room.code} with your partner.`);
-      }
-    });
-    ui.leave.addEventListener('click', () => {
-      send({ type: 'leave' });
-      closeSocket();
-      clearRoom();
-      invite = '';
-      roomHash();
-      refreshLobby();
-      status();
-    });
+    ui.leave.addEventListener('click', () => send({ type: 'leave' }));
     ui.video.addEventListener('playing', () => {
       if (room?.role !== 1 || !ui.video.srcObject) return;
       ui.video.hidden = false;
@@ -524,12 +580,20 @@ const Forest = (() => {
 
     window.addEventListener('keydown', handleKey);
     window.addEventListener('keyup', handleKey);
-    window.addEventListener('blur', clearKeys);
+    window.addEventListener('blur', () => {
+      clearKeys();
+      releaseReady();
+    });
     document.addEventListener('visibilitychange', () => {
-      if (document.hidden) clearKeys();
+      if (!document.hidden) return;
+      clearKeys();
+      releaseReady();
     });
     window.addEventListener('message', onBridge);
-    window.addEventListener('pagehide', () => flushPlayStats(true));
+    window.addEventListener('pagehide', () => {
+      releaseReady();
+      flushPlayStats(true);
+    });
 
     document.querySelectorAll('[data-forest-key]').forEach((button) => {
       button.addEventListener('pointerdown', (event) => {
@@ -549,24 +613,28 @@ const Forest = (() => {
 
   return {
     init,
-    open(code = '') {
-      code = code.toUpperCase();
-      if (active && (code === invite || room?.code === code)) return;
+    watch,
+    open() {
+      if (active) return;
       active = true;
-      closeSocket();
-      clearRoom();
-      invite = code;
       refreshLobby();
       status();
       loadProgress();
-      if (code && token()) connect({ type: 'join', code });
+      if (connected) send({ type: 'enter-lobby' });
+      else watch();
     },
     close() {
       if (!active) return;
       active = false;
       progressRead += 1;
-      closeSocket();
+      releaseReady();
+      send({ type: 'exit-lobby' });
       clearRoom();
+    },
+    signOut() {
+      this.close();
+      closeSocket();
+      refreshLobby();
     },
   };
 })();

@@ -10,3 +10,6 @@ server/.env
 .idea/
 # Large unused photo dump (not referenced by the site yet)
 puffage_photos/puffage_pics/
+
+# Prepared Forest Temple runtime, served by the authenticated backend
+server/.forest-build/

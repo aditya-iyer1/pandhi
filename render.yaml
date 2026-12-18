@@ -5,11 +5,15 @@ services:
     runtime: node
     plan: free
     rootDir: server
-    buildCommand: npm install
+    buildCommand: npm ci && npm run setup:forest
     startCommand: node index.js
     envVars:
       - key: SITE_PASSWORD
         value: puffage
+      - key: FOREST_PASSWORD
+        sync: false
+      - key: FOREST_SESSION_SECRET
+        generateValue: true
       - key: CORS_ORIGIN
         sync: false
       - key: TURSO_DATABASE_URL

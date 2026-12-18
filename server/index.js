@@ -2,6 +2,8 @@ require('dotenv').config();
 
 const express = require('express');
 const cors = require('cors');
+const { createServer } = require('node:http');
+const { installForest } = require('./forest/rooms');
 const { initDb } = require('./db');
 const authRoutes = require('./routes/auth');
 const messageRoutes = require('./routes/messages');
@@ -16,23 +18,17 @@ const allowedOrigins = (process.env.CORS_ORIGIN || '')
   .map((s) => s.trim())
   .filter(Boolean);
 
-app.use(
-  cors({
-    origin(origin, callback) {
-      // Allow non-browser tools (no Origin) and local file/dev hosts
-      if (!origin) return callback(null, true);
-      if (
-        allowedOrigins.length === 0 ||
-        allowedOrigins.includes(origin) ||
-        origin.startsWith('http://localhost') ||
-        origin.startsWith('http://127.0.0.1')
-      ) {
-        return callback(null, true);
-      }
-      return callback(new Error('Not allowed by CORS'));
-    },
-  })
-);
+function isAllowedOrigin(origin) {
+  return !origin || allowedOrigins.length === 0 || allowedOrigins.includes(origin) ||
+    /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin);
+}
+
+app.use(cors({
+  origin(origin, callback) {
+    if (isAllowedOrigin(origin)) return callback(null, true);
+    return callback(new Error('Not allowed by CORS'));
+  },
+}));
 
 app.use(express.json({ limit: '2mb' }));
 
@@ -45,6 +41,9 @@ app.use(messageRoutes);
 app.use(gameRoutes);
 app.use(storyRoutes);
 
+const server = createServer(app);
+installForest(app, server, isAllowedOrigin);
+
 app.use((err, _req, res, _next) => {
   if (err.message === 'Not allowed by CORS') {
     return res.status(403).json({ error: 'CORS blocked' });
@@ -55,7 +54,7 @@ app.use((err, _req, res, _next) => {
 
 async function start() {
   await initDb();
-  app.listen(PORT, () => {
+  server.listen(PORT, () => {
     console.log(`Puffage API listening on port ${PORT}`);
   });
 }

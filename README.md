@@ -13,7 +13,8 @@ A free birthday gift site for two players (`pandhi` & `kothi`): unlock → passw
 ```bash
 cd server
 cp .env.example .env
-npm install
+npm ci
+npm run setup:forest
 npm start
 ```
 
@@ -49,7 +50,7 @@ Do **backend first**, then Pages — the frontend needs the Render URL.
 2. Settings:
    - **Name:** `pandhi-api` (matches [`js/config.js`](js/config.js) default)
    - **Root Directory:** `server`
-   - **Build Command:** `npm install`
+   - **Build Command:** `npm ci && npm run setup:forest`
    - **Start Command:** `node index.js`
    - **Instance:** Free
 3. Environment variables:
@@ -59,6 +60,8 @@ Do **backend first**, then Pages — the frontend needs the Render URL.
    | `TURSO_DATABASE_URL` | from Turso |
    | `TURSO_AUTH_TOKEN` | from Turso |
    | `SITE_PASSWORD` | `puffage` |
+   | `FOREST_PASSWORD` | A unique password shared by the two players |
+   | `FOREST_SESSION_SECRET` | Optional random signing secret to preserve Forest Temple logins across restarts |
    | `CORS_ORIGIN` | `https://aditya-iyer1.github.io` |
 
 4. Deploy. Confirm the URL is `https://pandhi-api.onrender.com` (or update `PROD_API_BASE_URL` in `js/config.js` to match, then push again).
@@ -76,6 +79,16 @@ You can also enable Pages from the CLI after pushing:
 ```bash
 gh api repos/aditya-iyer1/pandhi/pages -X POST -f build_type=legacy -f source[branch]=main -f source[path]=/
 ```
+
+---
+
+## Fireboy & Watergirl
+
+Open the fire-and-water icon below the map shortcut on the hub. One person creates a room and copies its invite link. The other opens it while signed in as the other Puffage account. `kothi123` always plays Fireboy with the arrows and `pandhi` always plays Watergirl with A, D and W. Both can use touch buttons. Whoever creates the room chooses levels in the original game menu.
+
+The first game, **The Forest Temple**, includes all 32 original levels. Both players see the host's game. The video uses WebRTC when the browsers can connect directly and a WebSocket frame relay otherwise. The relay carries video only. The guest can unmute game audio when the direct connection carries it. Rooms live in memory on the Render instance. Shared progress records each level’s cumulative active play time, deaths for each player, and best clear. Time includes failed attempts and excludes pauses and menus. Progress and level unlocks live in Puffage’s SQLite or Turso database and survive room restarts.
+
+The build fetches a checksum-verified [HTML5 snapshot](https://github.com/ahrdevelopers/fireboy-and-watergirl-1-forest-temple/tree/a739ccac37516b047c14f38d4989cf1f55e838ed) into the ignored `server/.forest-build` directory. The runner adds compatibility hooks for input, streaming and saves. The original level data and game assets are served by the backend only with an active host's room token. The repository and Pages site are public, so keep the prepared game files out of commits. Production rejects the public demo password for Forest Temple even if the rest of Puffage uses it.
 
 ---
 

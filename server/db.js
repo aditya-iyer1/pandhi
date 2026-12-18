@@ -52,6 +52,27 @@ async function initDb() {
     )
   `);
 
+  await db.execute(`
+    CREATE TABLE IF NOT EXISTS forest_progress (
+      level INTEGER PRIMARY KEY,
+      stars INTEGER NOT NULL,
+      seconds REAL NOT NULL,
+      diamonds INTEGER NOT NULL,
+      silver_diamond INTEGER NOT NULL
+    )
+  `);
+
+  await db.execute(`
+    CREATE TABLE IF NOT EXISTS forest_play_stats (
+      run_id TEXT NOT NULL,
+      level INTEGER NOT NULL,
+      elapsed_ms INTEGER NOT NULL,
+      fireboy_deaths INTEGER NOT NULL,
+      watergirl_deaths INTEGER NOT NULL,
+      PRIMARY KEY (run_id, level)
+    )
+  `);
+
   // Seed all 21 locations if missing
   for (let id = 1; id <= 21; id++) {
     await db.execute({

@@ -7,6 +7,7 @@
     <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="" />
     <link rel="icon" type="image/svg+xml" href="images/lock-heart.svg" />
     <link rel="stylesheet" href="css/styles.css" />
+    <link rel="stylesheet" href="css/forest.css" />
     <script src="js/theme.js"></script>
   </head>
   <body>
@@ -104,6 +105,11 @@
       </svg>
     </button>
 
+    <button type="button" class="forest-toggle" id="forest-toggle" aria-label="Play Fireboy and Watergirl" title="Fireboy &amp; Watergirl">
+      <span class="forest-flame" aria-hidden="true"></span>
+      <span class="forest-drop" aria-hidden="true"></span>
+    </button>
+
     <!-- Panel: Timeline -->
     <section id="panel-timeline" class="panel-view" aria-label="Timeline">
       <div class="panel-header">
@@ -175,6 +181,79 @@
       <div id="games-root"></div>
     </section>
 
+    <section id="panel-forest-temple" class="panel-view" aria-labelledby="forest-title">
+      <div class="panel-header">
+        <button type="button" class="back-btn" data-back>← Back to hub</button>
+        <h2 id="forest-title">Fireboy &amp; Watergirl</h2>
+      </div>
+      <div class="forest-shell">
+        <div class="forest-lobby" id="forest-lobby">
+          <div class="forest-emblem" aria-hidden="true"><span class="forest-flame"></span><span class="forest-drop"></span></div>
+          <h3>The Forest Temple</h3>
+          <p id="forest-intro">Play the 32 original levels together from two browsers.</p>
+          <form id="forest-auth" hidden>
+            <label for="forest-password">Forest Temple password</label>
+            <div class="forest-form-row">
+              <input id="forest-password" type="password" autocomplete="current-password" required />
+              <button class="btn-primary" type="submit">Unlock</button>
+            </div>
+          </form>
+          <div class="forest-room-actions" id="forest-room-actions" hidden>
+            <button class="btn-primary" id="forest-create" type="button">Create room</button>
+            <form id="forest-join">
+              <label for="forest-code">Room code</label>
+              <div class="forest-form-row">
+                <input id="forest-code" type="text" autocomplete="off" autocapitalize="characters" maxlength="8" pattern="[A-Fa-f0-9]{8}" required />
+                <button class="btn-secondary" type="submit">Join</button>
+              </div>
+            </form>
+          </div>
+        </div>
+        <div id="forest-room" hidden>
+          <div class="forest-room-bar">
+            <p id="forest-role"></p>
+            <div class="forest-room-buttons">
+              <button class="btn-secondary" id="forest-copy" type="button">Copy invite</button>
+              <button class="btn-secondary" id="forest-leave" type="button">Leave room</button>
+            </div>
+          </div>
+          <div class="forest-stage" id="forest-stage">
+            <div id="forest-host"></div>
+            <video id="forest-video" playsinline autoplay muted hidden></video>
+            <canvas id="forest-stream" aria-label="Live Forest Temple game" hidden></canvas>
+          </div>
+          <div class="forest-controls" id="forest-controls">
+            <p id="forest-keyboard"></p>
+            <button class="btn-secondary" id="forest-audio" type="button" hidden>Unmute stream</button>
+            <div class="forest-touch" aria-label="Touch controls">
+              <button type="button" data-forest-key="1" aria-label="Move left">←</button>
+              <button type="button" data-forest-key="2" aria-label="Move right">→</button>
+              <button type="button" data-forest-key="4" aria-label="Jump">↑</button>
+            </div>
+          </div>
+        </div>
+        <p class="forest-level-stats" id="forest-level-stats" hidden></p>
+        <p class="forest-status" id="forest-status" role="status"></p>
+        <details class="forest-progress" id="forest-progress" hidden>
+          <summary id="forest-progress-label">Shared progress</summary>
+          <div class="forest-results">
+            <table>
+              <thead>
+                <tr>
+                  <th scope="col">Level</th>
+                  <th scope="col">Total play time</th>
+                  <th scope="col">Kothi’s deaths</th>
+                  <th scope="col">Pandhi’s deaths</th>
+                  <th scope="col">Best clear</th>
+                </tr>
+              </thead>
+              <tbody id="forest-results"></tbody>
+            </table>
+          </div>
+        </details>
+      </div>
+    </section>
+
     <!-- Birthday letter (pandhi, first login) -->
     <div class="letter-overlay" id="letter-overlay" role="dialog" aria-modal="true" aria-labelledby="letter-title" hidden>
       <div class="letter-paper">
@@ -199,5 +278,6 @@
     <script src="js/journey.js"></script>
     <script src="js/messages.js"></script>
     <script src="js/games.js"></script>
+    <script src="js/forest.js"></script>
   </body>
 </html>

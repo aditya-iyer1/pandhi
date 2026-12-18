@@ -27,6 +27,7 @@ const App = {
 
   clearUsername() {
     loginStore.removeItem(STORAGE_KEY);
+    loginStore.removeItem('puffage_forest_session');
     this.username = null;
   },
 
@@ -57,6 +58,7 @@ const App = {
   },
 
   showScreen(id) {
+    if (typeof Forest !== 'undefined') Forest.close();
     document.querySelectorAll('.screen').forEach((el) => {
       el.classList.remove('active', 'fading-out');
     });
@@ -82,6 +84,7 @@ const App = {
   PANELS: ['timeline', 'journey', 'story', 'messages', 'games'],
 
   showPanel(name) {
+    if (name !== 'forest-temple' && typeof Forest !== 'undefined') Forest.close();
     document.querySelectorAll('.screen').forEach((el) => {
       el.classList.remove('active', 'fading-out');
     });
@@ -92,13 +95,14 @@ const App = {
     if (panel) panel.classList.add('active');
   },
 
-  renderPanel(name) {
+  renderPanel(name, detail) {
     this.showPanel(name);
     if (name === 'timeline' && typeof Timeline !== 'undefined') Timeline.load();
     if (name === 'journey' && typeof Journey !== 'undefined') Journey.load();
     if (name === 'story' && typeof Story !== 'undefined') Story.load();
     if (name === 'messages' && typeof Messages !== 'undefined') Messages.load();
     if (name === 'games' && typeof Games !== 'undefined') Games.load();
+    if (name === 'forest-temple' && typeof Forest !== 'undefined') Forest.open(detail);
   },
 
   openPanel(name) {
@@ -130,11 +134,13 @@ const App = {
   },
 
   handleHash() {
-    const name = location.hash.replace('#', '');
+    const route = location.hash.slice(1);
+    const forest = /^forest-temple(?:\/([A-Fa-f0-9]{8}))?$/.exec(route);
+    const name = forest ? 'forest-temple' : route;
     if (!this.getUsername()) return;
     this.username = this.getUsername();
-    if (this.PANELS.includes(name)) {
-      this.renderPanel(name);
+    if (forest || this.PANELS.includes(name)) {
+      this.renderPanel(name, forest?.[1]);
     } else {
       this.showHub();
     }
@@ -154,6 +160,8 @@ const App = {
     this.username = this.getUsername();
 
     document.getElementById('story-toggle')?.addEventListener('click', () => this.openPanel('story'));
+    document.getElementById('forest-toggle')?.addEventListener('click', () => this.openPanel('forest-temple'));
+    if (typeof Forest !== 'undefined') Forest.init();
 
     document.querySelectorAll('[data-back]').forEach((btn) => {
       btn.addEventListener('click', () => {

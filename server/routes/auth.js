@@ -1,4 +1,5 @@
 const express = require('express');
+const { forestLogin, issueForestSession } = require('../forest/session');
 
 const router = express.Router();
 
@@ -23,7 +24,8 @@ router.post('/login', (req, res) => {
     return res.status(401).json({ ok: false, error: 'Try again!' });
   }
 
-  return res.json({ ok: true, username });
+  const forestSession = forestLogin(username, password) ? issueForestSession(username) : undefined;
+  return res.set('Cache-Control', 'no-store').json({ ok: true, username, forestSession });
 });
 
 module.exports = router;

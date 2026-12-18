@@ -94,6 +94,8 @@ const Login = {
           body: JSON.stringify({ username, password }),
         });
         App.setUsername(data.username);
+        if (data.forestSession) loginStore.setItem('puffage_forest_session', data.forestSession);
+        else loginStore.removeItem('puffage_forest_session');
         this.enterSite();
       } catch (err) {
         const apiMsg = err.data && err.data.error;
